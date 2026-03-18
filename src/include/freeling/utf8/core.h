@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 // Copyright 2006 Nemanja Trifunovic
 
 /*

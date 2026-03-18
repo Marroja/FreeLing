@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 /*
  * Phonetic Distance Scorer for the PHAST package
  * + See the features.ALL file for input description

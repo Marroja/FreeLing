@@ -1,3 +1,4 @@
+#include <cmath>
 
 #include "freeling/morfo/traces.h"
 #include "freeling/morfo/util.h"

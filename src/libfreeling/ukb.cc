@@ -125,9 +125,6 @@ namespace freeling {
   ///  Init a weight vector for synsets in the sentences 
 
   void ukb::init_synset_vector(const list<freeling::sentence> &ls, vector<double> &pv) const {
-
-    TRACE(4,"Initializing synset vector");
-
     /// get synsets for words in sentence, checking for duplicates
     int nw=0;
 
@@ -158,9 +155,8 @@ namespace freeling {
       int nsyn = lsen.size();
       for (list<pair<wstring,double> >::const_iterator s=lsen.begin(); s!=lsen.end(); s++) {
         size_t syn = wn->get_vertex(s->first);
-        if (syn==csr_kb::VERTEX_NOT_FOUND) {
-          WARNING(L"Unknown synset '"<<s->first<<L"' ignored. Please check consistency between sense dictionary and KB.");
-        }
+        if (syn==csr_kb::VERTEX_NOT_FOUND)
+          wcerr<<L"Unknown synset "<<s->first<<L" ignored. Please check consistency between sense dictionary and KB"<<endl;
         else 
           pv[syn] += (1.0/(double)nw)*(1.0/(double)nsyn);
       } 
@@ -171,8 +167,6 @@ namespace freeling {
   /// Rank synsets in each sentence word according to given rank vector
 
   void ukb::extract_ranks_to_sentences(list<freeling::sentence> &ls, const vector<double> &pv) const {
-
-    TRACE(4,"Extracting ranks");
     /// move obtained ranks to word synsets, sorting sense list by rank
     for (list<freeling::sentence>::iterator s=ls.begin(); s!=ls.end(); s++) {
       int best = s->get_best_seq();
@@ -201,8 +195,6 @@ namespace freeling {
     ls.push_back(s);
     analyze(ls);
     s=ls.front();
-
-    TRACE(2,"Single sentence successfully analyzed by UKB module");
   }
 
   //////////////////////////////////////////////////////////////////
@@ -215,13 +207,10 @@ namespace freeling {
     init_synset_vector(ls,pv);
 
     // page rank the vector, using loaded kb
-    TRACE(4,"Page rank");
     wn->pagerank(pv);
 
     // Extract ranks from the vector, and move results to sentence
     extract_ranks_to_sentences(ls,pv);
-
-    TRACE(2,"Sentences successfully analyzed by UKB module");
   }
 
 }

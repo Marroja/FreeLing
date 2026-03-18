@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 //////////////////////////////////////////////////////////////////
 //
 //    Omlet - Open Machine Learning Enhanced Toolkit

@@ -66,12 +66,12 @@ namespace freeling {
   relaxcor_fex_dep::relaxcor_fex_dep(const wstring &filename, const relaxcor_model &m) : relaxcor_fex_abs(m), _Morf(filename) {
 
     // read configuration file and store information       
-    enum sections {SEM_DB, SENSESELECTION, DEPLABELS, POSTAGS, WORDFEAT, SEMFEAT, RESOURCES};
+    enum sections {SEM_DB, MINPAGERANK, DEPLABELS, POSTAGS, WORDFEAT, SEMFEAT, RESOURCES};
     config_file cfg(true,L"%");
 
     // add compulsory sections
     cfg.add_section(L"SemDB",SEM_DB,true);
-    cfg.add_section(L"SenseSelection",SENSESELECTION,true);
+    cfg.add_section(L"MinPageRank",MINPAGERANK,true);
     cfg.add_section(L"DepLabels",DEPLABELS,true);
     cfg.add_section(L"PosTags",POSTAGS,true);
     cfg.add_section(L"WordFeatures",WORDFEAT,true);
@@ -98,15 +98,8 @@ namespace freeling {
         break;
       }
 
-      case SENSESELECTION: {
-	wstring name;
-        sin >> name;
-        if (name == L"MinPageRank") sin >> _MinPageRank;
-        else if (name == L"PRAccumWeight") sin >> _PRAccumWeight;
-        else if (name == L"MinSenses") sin >> _MinSenses;
-        else {
-          WARNING("Ignoring unknown key '"<<name<<"' in <SenseSelection> section of file "<<filename);
-        }
+      case MINPAGERANK: {
+        sin>>_MinPageRank;
         break;
       }
 
@@ -167,11 +160,6 @@ namespace freeling {
     // close config file
     cfg.close();
 
-
-    // create regexp matching no tag (used as default)
-    freeling::regexp re(L"^$");
-    _Labels.insert(make_pair(L"TAG_NONE",re));
-    
     // register implemented feature functionrs
     register_features();
 
@@ -269,9 +257,7 @@ namespace freeling {
     _FeatureFunction[L"RCF_PRED_NP_JI"] = make_pair(&relaxcor_fex_dep::predicative_ji, ff_YES);
 
     _FeatureFunction[L"RCF_STR_MATCH_STRICT"] = make_pair(&relaxcor_fex_dep::str_match_strict, ff_YES);
-    _FeatureFunction[L"RCF_STR_MATCH_RELAXED_LEFT"] = make_pair(&relaxcor_fex_dep::str_match_relaxed_left, ff_YES);
-    _FeatureFunction[L"RCF_STR_MATCH_RELAXED_RIGHT"] = make_pair(&relaxcor_fex_dep::str_match_relaxed_right, ff_YES);
-
+    _FeatureFunction[L"RCF_STR_MATCH_RELAXED"] = make_pair(&relaxcor_fex_dep::str_match_relaxed, ff_YES);
     _FeatureFunction[L"RCF_HEAD_MATCH"] = make_pair(&relaxcor_fex_dep::str_head_match, ff_YES);
     _FeatureFunction[L"RCF_RELAXED_HEAD_MATCH_IJ"] = make_pair(&relaxcor_fex_dep::relaxed_head_match_ij, ff_YES);
     _FeatureFunction[L"RCF_RELAXED_HEAD_MATCH_JI"] = make_pair(&relaxcor_fex_dep::relaxed_head_match_ji, ff_YES);
@@ -665,44 +651,26 @@ namespace freeling {
           wstring sense;
           int best = m.get_sentence()->get_best_seq();
           const list<pair<wstring,double>> &ls = m.get_head().get_senses(best);
-
 	  gen = L'n';
           if (not ls.empty()) {
-
             TRACE(7, L"    - semantic gender for '"<< m.get_head().get_form() << L"'");
             // Use as class that provided by sense ranked highest by UKB that has a class
-
-            // compute sum of page rank weigths for all senses
-            double wsum = 0;
-            for (auto s : ls) {
-              TRACE(7, L"       "<<s.first<<" "<<s.second);
-              wsum += s.second;
-            } 
-            TRACE(7, L"       wsum="<<wsum);
-            // accumulated weight sum of senses seen so far
-            double accsum = 0;
-            
-            // check senses, from most likely to less, stopping when no SenseSelection criteria holds
-            int ns = 0;
             auto s = ls.begin();
-            while  (s!=ls.end() and gen==L'n' and
-                    (accsum/wsum < fex._PRAccumWeight or ns<fex._MinSenses or s->second>=fex._MinPageRank)) {
-              accsum += s->second;
+            while  (s!=ls.end() and gen==L'n' and s->second>=fex._MinPageRank) {
               sense_info si = fex._Semdb->get_sense_info(s->first);
-              TRACE(7, L"      sense="<< s->first << L" (" << s->second << L") sumo="<< si.sumo << " tonto=" <<util::list2wstring(si.tonto,L":") <<" accsum/wsum="<<accsum/wsum);
+              TRACE(7, L"      sense="<< s->first << L" (" << s->second << L") sumo="<< si.sumo << " tonto=" <<util::list2wstring(si.tonto,L":"));
               if (fex.get_label_RE(L"SEM_MaleSUMO").search(si.sumo)) gen = L'm';
               else if (fex.get_label_RE(L"SEM_FemaleSUMO").search(si.sumo)) gen = L'f';
               else if (fex.get_label_RE(L"SEM_PersonSUMO").search(si.sumo)) gen = L'b';
 	      else {
 		wstring topont = util::list2wstring(si.tonto,L":");
-		TRACE(7,L"      TOPONT="<<topont);
-		TRACE(7,L"        PersonTONTO (human)"<<fex.get_label_RE(L"SEM_PersonTONTO").search(topont));
-		TRACE(7,L"        NotPersonTONTO (group)"<<fex.get_label_RE(L"SEM_NotPersonTONTO").search(topont));
+		TRACE(1,L"TOPONT="<<topont);
+		TRACE(1,L"  PersonTONTO (human)"<<fex.get_label_RE(L"SEM_PersonTONTO").search(topont));
+		TRACE(1,L"  NotPersonTONTO (group)"<<fex.get_label_RE(L"SEM_NotPersonTONTO").search(topont));
 		if (fex.get_label_RE(L"SEM_PersonTONTO").search(topont)
 		    and not fex.get_label_RE(L"SEM_NotPersonTONTO").search(topont))
 		  gen = L'b';
 	      }
-              ++ns;
               ++s;
             }
 
@@ -1095,11 +1063,10 @@ namespace freeling {
   }
 
   //////////////////////////////////////////////////////////////////
-  ///    Returns true iff any modifier (with PoS 'label') of m2 is also in m1, even if they are under a token with PoS 'under'
+  ///    Returns true iff any modifier (with PoS 'label') of m2 is also in m1.
   //////////////////////////////////////////////////////////////////
 
-  bool relaxcor_fex_dep::inclusion_match(const mention &m1, const mention &m2, const freeling::regexp &re, const freeling::regexp &under) {
-
+  bool relaxcor_fex_dep::inclusion_match(const mention &m1, const mention &m2, const freeling::regexp &re) {
     dep_tree::const_iterator t;
     int best1 = m1.get_sentence()->get_best_seq();
     int best2 = m2.get_sentence()->get_best_seq();
@@ -1108,27 +1075,16 @@ namespace freeling {
     set<wstring> mod1;
     t = m1.get_dtree().begin();
     for (dep_tree::const_sibling_iterator c=t.sibling_begin(); c!=t.sibling_end(); ++c) {
-      if (re.search(c->get_word().get_tag(best1)))    // if the child has the "re" PoS, it is a modifier
+      if (re.search(c->get_word().get_tag(best1))) 
         mod1.insert(c->get_word().get_lemma(best1));
-      else if (under.search(c->get_word().get_tag(best1))) {   // otherwise, if it has the "under" PoS (e.g. preposition), check its first child
-        if (c.sibling_begin() != c.sibling_end()) // and the preposition has a child (it should but who knows which sentence we'd get...)
-          if (re.search(c.sibling_begin()->get_word().get_tag(best1)))  // if the first child of the preposition has the "re" pos, get it as modifier
-            mod1.insert(c.sibling_begin()->get_word().get_tag(best1));
-      }
     }
       
     // r is true as long as we don't find a m2 modifier that is not also in m1.
     bool r = true;
     t = m2.get_dtree().begin();
     for (dep_tree::const_sibling_iterator c=t.sibling_begin(); c!=t.sibling_end() and r; ++c) {
-      if (re.search(c->get_word().get_tag(best2)))                    
-        r = (mod1.find(c->get_word().get_lemma(best2))!=mod1.end());  // if the child has the "re" pos, check it directly.
-	
-      else if (under.search(c->get_word().get_tag(best2))) {   // if the child has the "under" PoS (e.g. preposition)
-        if (c.sibling_begin() != c.sibling_end()) // and the preposition has a child (it should but who knows which sentence we'd get...)
-          if (re.search(c.sibling_begin()->get_word().get_tag(best2)))  // and the the first child of the preposition has the "re" pos
-            r = (mod1.find(c.sibling_begin()->get_word().get_tag(best2))!=mod1.end());  // check it was also in m1.
-      }
+      if (re.search(c->get_word().get_tag(best2))) 
+        r = (mod1.find(c->get_word().get_lemma(best2))!=mod1.end());
     }
 
     return r;
@@ -1139,7 +1095,7 @@ namespace freeling {
   //////////////////////////////////////////////////////////////////
 
   bool relaxcor_fex_dep::num_match(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex) {
-    bool r =  relaxcor_fex_dep::inclusion_match(m1,m2,fex.get_label_RE(L"TAG_Number"),fex.get_label_RE(L"TAG_NONE"));
+    bool r =  relaxcor_fex_dep::inclusion_match(m1,m2,fex.get_label_RE(L"TAG_Number"));
     TRACE(6,L"   "  <<  m1.get_id()<<L":"<<m2.get_id() <<L":NUM_MATCH" << L" = " << (r?L"yes":L"no"));
     return r;
   }
@@ -1151,7 +1107,7 @@ namespace freeling {
   //////////////////////////////////////////////////////////////////
 
   bool relaxcor_fex_dep::word_inclusion(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex) {
-    bool r =  relaxcor_fex_dep::inclusion_match(m1,m2,fex.get_label_RE(L"TAG_NonStopWord"),fex.get_label_RE(L"TAG_NONE"));
+    bool r =  relaxcor_fex_dep::inclusion_match(m1,m2,fex.get_label_RE(L"TAG_NonStopWord"));
     TRACE(6,L"   " << m1.get_id()<<L":"<<m2.get_id() <<L":WORD_INCLUSION" << L" = " << (r?L"yes":L"no"));
     return r;
   }
@@ -1162,7 +1118,7 @@ namespace freeling {
   //////////////////////////////////////////////////////////////////
 
   bool relaxcor_fex_dep::compatible_mods(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex) {
-    bool r =  relaxcor_fex_dep::inclusion_match(m1,m2, fex.get_label_RE(L"TAG_NounAdj"), fex.get_label_RE(L"TAG_Preposition"));      
+    bool r =  relaxcor_fex_dep::inclusion_match(m1,m2,fex.get_label_RE(L"TAG_NounAdj"));      
     TRACE(6,L"   " << m1.get_id()<<L":"<<m2.get_id() <<L":COMPATIBLE_MODS" << L" = " << (r?L"yes":L"no"));
     return r;
   }
@@ -1253,29 +1209,15 @@ namespace freeling {
         const list<pair<wstring,double>> &ls = m.get_head().get_senses(best);
         if (not ls.empty()) {
           TRACE(7, L"    - semantic class for '"<< m.get_head().get_form() << L"'");
-          // compute sum of page rank weigths for all senses
-          double wsum = 0;
-          for (auto s : ls) {
-            TRACE(7, L"       "<<s.first<<" "<<s.second);
-            wsum += s.second;
-          } 
-          // accumulated weight sum of senses seen so far
-          double accsum = 0;
-
-          // check senses, from most likely to less, stopping when no SenseSelection criteria holds
           // Use as class that provided by sense ranked highest by UKB that has a class
-          int ns = 0 ;
           auto s = ls.begin();
-          while  (s!=ls.end() and sc==sc_UNK and
-                  (accsum/wsum < fex._PRAccumWeight or ns<fex._MinSenses or s->second>=fex._MinPageRank)) {
-            accsum += s->second;
+          while  (s!=ls.end() and sc==sc_UNK and s->second>=fex._MinPageRank) {
             sense_info si = fex._Semdb->get_sense_info(s->first);
-            TRACE(7, L"      sense="<< s->first << L" (" << s->second << L") sumo="<< si.sumo << " accsum/wsum="<<accsum/wsum);
+            TRACE(7, L"      sense="<< s->first << L" (" << s->second << L") sumo="<<si.sumo );
             if (fex.get_label_RE(L"SEM_OrganizationSUMO").search(si.sumo)) sc = sc_ORG;
             else if (fex.get_label_RE(L"SEM_PersonSUMO").search(si.sumo)) sc = sc_PER;
             else if (fex.get_label_RE(L"SEM_LocationSUMO").search(si.sumo)) sc = sc_LOC;
 
-            ++ns;
             ++s;
           }
         }
@@ -1755,10 +1697,10 @@ namespace freeling {
   }
 
   //////////////////////////////////////////////////////////////////
-  ///    Returns whether both mentions are identical from the start up to the head
+  ///    Returns whether both mentions are identical up to the head
   //////////////////////////////////////////////////////////////////
 
-  relaxcor_fex_dep::TFeatureValue relaxcor_fex_dep::str_match_relaxed_left(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex) {
+  relaxcor_fex_dep::TFeatureValue relaxcor_fex_dep::str_match_relaxed(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex) {
     sentence::const_iterator w;
     sentence::const_iterator wend;
 
@@ -1783,29 +1725,7 @@ namespace freeling {
     for (++w; w!=wend; ++w) dd2 += L" " + w->get_form();
     
     bool r = not m1.is_type(mention::PRONOUN) and not m2.is_type(mention::PRONOUN) and dd1==dd2;
-    TRACE(6,L"   " << m1.get_id()<<L":"<<m2.get_id() << L":STR_MATCH_RELAXED_LEFT" << L" = " << (r?L"yes":L"no"));
-    return (r ? ff_YES : ff_NO);
-  }
-
-  //////////////////////////////////////////////////////////////////
-  ///    Returns whether both mentions are identical from the head to the end
-  //////////////////////////////////////////////////////////////////
-
-  relaxcor_fex_dep::TFeatureValue relaxcor_fex_dep::str_match_relaxed_right(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex) {
-    sentence::const_iterator w;
-    sentence::const_iterator wend;
-
-    // get m1 words from head to end
-    wstring dd1;        
-    for (w = m1.get_it_head(); w != m1.get_it_end(); ++w) dd1 += L" " + w->get_form();
-
-    // get m2 words from head to end
-    wstring dd2;        
-    for (w = m2.get_it_head(); w != m2.get_it_end(); ++w) dd2 += L" " + w->get_form();
-
-    // check if they are the same
-    bool r = not m1.is_type(mention::PRONOUN) and not m2.is_type(mention::PRONOUN) and dd1==dd2;
-    TRACE(6,L"   " << m1.get_id()<<L":"<<m2.get_id() << L":STR_MATCH_RELAXED_RIGHT" << L" = " << (r?L"yes":L"no"));
+    TRACE(6,L"   " << m1.get_id()<<L":"<<m2.get_id() << L":STR_MATCH_RELAXED" << L" = " << (r?L"yes":L"no"));
     return (r ? ff_YES : ff_NO);
   }
 

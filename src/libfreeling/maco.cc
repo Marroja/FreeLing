@@ -43,41 +43,57 @@ namespace freeling {
   /// recognizers and modules.
   ///////////////////////////////////////////////////////////////
 
-  maco::maco(const analyzer_config &opts) : initial_options(opts) {
+  maco::maco(const maco_options &opts) {
 
-    // init current options with creation values.
-    current_invoke_options = opts.invoke_opt;
+    MultiwordsDetection = PunctuationDetection = false;
+    QuantitiesDetection = DictionarySearch = ProbabilityAssignment = false;
+    UserMap = NERecognition = false;
 
-    // create required modules according to given configuration    
     loc=NULL; dico=NULL; numb=NULL; date=NULL; quant=NULL;
     punt=NULL; user=NULL; prob=NULL; npm=NULL;
 
-    if (not opts.config_opt.MACO_UserMapFile.empty()) 
-      user = new RE_map(opts.config_opt.MACO_UserMapFile);
+    if (not opts.UserMapFile.empty()) {
+      user = new RE_map(opts.UserMapFile);
+      UserMap = true;
+    }
 
-    numb = new numbers(opts.config_opt.Lang,
-                       opts.config_opt.MACO_Decimal, opts.config_opt.MACO_Thousand);
+    numb = new numbers(opts.Lang,opts.Decimal,opts.Thousand);
+    NumbersDetection = true;
 
-    if (not opts.config_opt.MACO_PunctuationFile.empty())
-      punt = new punts(opts.config_opt.MACO_PunctuationFile);
+    if (not opts.PunctuationFile.empty()) {
+      punt = new punts(opts.PunctuationFile);
+      PunctuationDetection = true;
+    }
 
-    date = new dates(opts.config_opt.Lang);
+    date = new dates(opts.Lang);
+    DatesDetection = true;
 
-    if (not opts.config_opt.MACO_DictionaryFile.empty()) 
-      dico = new dictionary(opts);
-    
-    if (not opts.config_opt.MACO_LocutionsFile.empty()) 
-      loc = new locutions(opts.config_opt.MACO_LocutionsFile);
+    if (not opts.DictionaryFile.empty()) {
+      dico = new dictionary(opts.Lang, opts.DictionaryFile, 
+                            opts.AffixFile, opts.CompoundFile,
+                            opts.InverseDict, opts.RetokContractions);
+      DictionarySearch = true;
+    }
 
-    if (not opts.config_opt.MACO_NPDataFile.empty()) 
-      npm = new ner(opts.config_opt.MACO_NPDataFile);
+    if (not opts.LocutionsFile.empty()) {
+      loc = new locutions(opts.LocutionsFile);
+      MultiwordsDetection = true; 
+    }
 
-    if (not opts.config_opt.MACO_QuantitiesFile.empty()) 
-      quant = new quantities(opts.config_opt.Lang, opts.config_opt.MACO_QuantitiesFile);
+    if (not opts.NPdataFile.empty()) {
+      npm = new ner(opts.NPdataFile);
+      NERecognition = true;
+    }
 
-    if (not opts.config_opt.MACO_ProbabilityFile.empty()) 
-      prob = new probabilities(opts.config_opt.MACO_ProbabilityFile, opts.config_opt.MACO_ProbabilityThreshold);
+    if (not opts.QuantitiesFile.empty()) {
+      quant = new quantities(opts.Lang, opts.QuantitiesFile);
+      QuantitiesDetection = true;      
+    }
 
+    if (not opts.ProbabilityFile.empty()) {
+      prob = new probabilities(opts.ProbabilityFile, opts.ProbabilityThreshold);
+      ProbabilityAssignment = true;
+    }
   }
 
   ///////////////////////////////////////////////////////////////
@@ -98,27 +114,7 @@ namespace freeling {
   }
 
   ///////////////////////////////////////////////////////////////
-  ///  convenience:  retrieve options used at creation time (e.g. to reset current config)
-  ///////////////////////////////////////////////////////////////  
-
-  const analyzer_config& maco::get_initial_options() const { return initial_options; }
-
-  ///////////////////////////////////////////////////////////////
-  /// set configuration to be used by default
-  ///////////////////////////////////////////////////////////////
-
-  void maco::set_current_invoke_options(const analyzer_invoke_options &opt) { current_invoke_options = opt; }
-
-  ///////////////////////////////////////////////////////////////
-  /// get configuration being used by default
-  ///////////////////////////////////////////////////////////////
-
-  const analyzer_invoke_options& maco::get_current_invoke_options() const { return current_invoke_options; }
-
-
-  ///////////////////////////////////////////////////////////////
-  ///  set active modules for further analysis.
-  ///  Alternative mehod for set_current_invoke_options
+  ///  set active modules for further analysis
   ///////////////////////////////////////////////////////////////  
 
   void maco::set_active_options(bool umap, bool num, bool pun, bool dat,
@@ -128,94 +124,93 @@ namespace freeling {
     wstring msg=L"option can't be activated because it was not loaded at instantiation time.";
 
     if (umap and user==NULL) { WARNING(L"UserMap "+msg); }
-    else current_invoke_options.MACO_UserMap = umap;
+    else UserMap=umap;
 
     if (mw and loc==NULL) { WARNING(L"Multiwords "+msg); }
-    else current_invoke_options.MACO_MultiwordsDetection = mw;
+    else MultiwordsDetection=mw;
 
     if (num and numb==NULL) { WARNING(L"Numbers "+msg); }
-    else current_invoke_options.MACO_NumbersDetection = num; 
+    else NumbersDetection=num; 
 
     if (pun and punt==NULL) { WARNING(L"Punctuation "+msg) }
-    else current_invoke_options.MACO_PunctuationDetection = pun;
+    else PunctuationDetection=pun;
 
     if (dat and date==NULL) { WARNING(L"Dates "+msg); }
-    else current_invoke_options.MACO_DatesDetection = dat;   
+    else DatesDetection=dat;   
 
     if (qt and quant==NULL) { WARNING(L"Quantities "+msg); }
-    else current_invoke_options.MACO_QuantitiesDetection = qt;
+    else QuantitiesDetection=qt;
 
     if (prb and prob==NULL) { WARNING(L"Probabilities "+msg); }
-    else current_invoke_options.MACO_ProbabilityAssignment = prb;
+    else ProbabilityAssignment=prb;
 
     if (ner and npm==NULL) { WARNING(L"NE Recognition "+msg); }
-    else current_invoke_options.MACO_NERecognition = ner;    
+    else NERecognition=ner;    
 
     if (dic and dico==NULL) { WARNING(L"Dictionary "+msg); }
-    else current_invoke_options.MACO_DictionarySearch = dic;
+    else DictionarySearch=dic;
 
     if (dic and dico==NULL) { WARNING(L"Retokenize contractions "+msg); }
-    else current_invoke_options.MACO_RetokContractions = rtk;
+    else dico->set_retokenize_contractions(rtk);
 
-    if (aff and (dico==NULL or initial_options.config_opt.MACO_AffixFile.empty())) {
-      WARNING(L"Affixation "+msg);
-    }
-    else current_invoke_options.MACO_AffixAnalysis = aff;
+    if (aff and (dico==NULL or not dico->has_affixes())) { WARNING(L"Affixation "+msg); }
+    else dico->set_affix_analysis(aff);
 
-    if (comp and (dico==NULL or initial_options.config_opt.MACO_CompoundFile.empty())) { WARNING(L"Compound "+msg); }
-    else current_invoke_options.MACO_CompoundAnalysis = comp;
+    if (comp and (dico==NULL or not dico->has_compounds())) { WARNING(L"Compound "+msg); }
+    else dico->set_compound_analysis(comp);
   }
 
+
   ///////////////////////////////////////////////////////////////
-  ///  Apply cascade of analyzers to given sentence, according to given options
+  ///  Apply cascade of analyzers to given sentence.
   ///////////////////////////////////////////////////////////////  
 
-  void maco::analyze(sentence &s, const analyzer_invoke_options &opt) const {
+  void maco::analyze(sentence &s) const {
   
-    if (opt.MACO_UserMap and user!=NULL) { 
+    if (UserMap and user!=NULL) { 
       user->analyze(s);
       TRACE(2,L"Sentence annotated by the user-map module.");
     }
 
-    if (opt.MACO_NumbersDetection and numb!=NULL) { 
+    if (NumbersDetection and numb!=NULL) { 
       // (Skipping number detection will affect dates and quantities modules)
       numb->analyze(s);    
       TRACE(2,L"Sentence annotated by the numbers module.");
     }
 
-    if (opt.MACO_PunctuationDetection and punt!=NULL) { 
+    if (PunctuationDetection and punt!=NULL) { 
       punt->analyze(s);    
       TRACE(2,L"Sentence annotated by the punts module.");
     }
      
-    if (opt.MACO_DatesDetection and date!=NULL) { 
+    if (DatesDetection and date!=NULL) { 
       date->analyze(s);    
       TRACE(2,L"Sentence annotated by the dates module.");
     }
 
-    if (opt.MACO_DictionarySearch and dico!=NULL) {
-      // (Skipping dictionary search will also skip suffix analysis and compound analysis)
-      dico->analyze(s, opt);      
+    if (DictionarySearch and dico!=NULL) {
+      // (Skipping dictionary search will also skip suffix analysis)
+      dico->analyze(s);
       TRACE(2,L"Sentence annotated by the dictionary searcher.");
     }
 
     // annotate list of sentences with required modules
-    if (opt.MACO_MultiwordsDetection and loc!=NULL) { 
+    if (MultiwordsDetection and loc!=NULL) { 
       loc->analyze(s);
       TRACE(2,L"Sentence annotated by the locutions module.");
     }
 
-    if (opt.MACO_NERecognition and npm!=NULL) { 
+    if (NERecognition and npm!=NULL) { 
       npm->analyze(s);
       TRACE(2,L"Sentence annotated by the np module.");
     }
 
-    if (opt.MACO_QuantitiesDetection and quant!=NULL) {
+    if (QuantitiesDetection and quant!=NULL) {
       quant->analyze(s);    
       TRACE(2,L"Sentence annotated by the quantities module.");
     }
 
-    if (opt.MACO_ProbabilityAssignment and prob!=NULL) {
+    if (ProbabilityAssignment and prob!=NULL) {
       prob->analyze(s);    
       TRACE(2,L"Sentences annotated by the probabilities module.");
     }
@@ -225,12 +220,4 @@ namespace freeling {
       w->select_all_analysis();
   }
 
-  ///////////////////////////////////////////////////////////////
-  ///  Apply cascade of analyzers to given sentence, using current default options
-  ///////////////////////////////////////////////////////////////
-
-  void maco::analyze(sentence &s) const {
-    analyze(s, current_invoke_options);
-  } 
-  
 } // namespace

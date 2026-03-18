@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 //////////////////////////////////////////////////////////////////
 //
 //    FreeLing - Open Source Language Analyzers
@@ -76,17 +78,9 @@ namespace freeling {
 
     // access to WN and SUMO information
     freeling::semanticDB *_Semdb;
-
-    /// the following parametes are combined disjunctively: A sense is valid when any of these criteria accept it
-    /// (They may be used separately setting a disabling value 0 for two of them)
-
-    // minimum PgRank UKB value to accept a sense as valid. (1: no sense is valid, 0: all senses are valid)
+    // minimum PgRank UKB value to accept a sense as valid
     double _MinPageRank;
-    // maximum Accumulated PR percenteage to accept a sense as valid. (-1: no sense is valid, 1: all senses are valid)
-    double _PRAccumWeight;
-    // minimum absolute number of senses to check (0: no sense is valid, 1000: all senses are valid)
-    int _MinSenses;
-    
+
     // mention semantic classes
     typedef enum {sc_PER, sc_ORG, sc_LOC, sc_NONPER, sc_UNK} TSemanticClass;
 
@@ -158,8 +152,7 @@ namespace freeling {
     static TFeatureValue predicative_ji(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
 
     static TFeatureValue str_match_strict(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
-    static TFeatureValue str_match_relaxed_left(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
-    static TFeatureValue str_match_relaxed_right(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
+    static TFeatureValue str_match_relaxed(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
     static TFeatureValue str_head_match(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
     static TFeatureValue str_pron_match(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
     static TFeatureValue relaxed_head_match_ij(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
@@ -199,7 +192,7 @@ namespace freeling {
     static bool num_match(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
     static bool word_inclusion(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
     static bool compatible_mods(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
-    static bool inclusion_match(const mention &m1, const mention &m2, const freeling::regexp &re, const freeling::regexp &under);
+    static bool inclusion_match(const mention &m1, const mention &m2, const freeling::regexp &re);
 
     static bool subj_obj_reporting(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);
     static bool subj_obj_same_verb(const mention &m1, const mention &m2, feature_cache &fcache, const relaxcor_fex_dep &fex);

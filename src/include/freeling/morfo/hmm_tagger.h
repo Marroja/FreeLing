@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 //////////////////////////////////////////////////////////////////
 //
 //    FreeLing - Open Source Language Analyzers
@@ -151,6 +153,9 @@ namespace freeling {
     safe_map<std::wstring,double> *pA_cache;
     //prob_cache *pB_cache;
 
+    /// number of best paths to compute
+    unsigned int kbest;
+
     /// coeficients to compute linear interpolation
     double c[3];
 
@@ -164,13 +169,12 @@ namespace freeling {
 
   public:
     /// Constructor
-    hmm_tagger(const analyzer_config &opt);
+    hmm_tagger(const std::wstring &, bool, unsigned int, unsigned int kb=1);
     /// Destructor
     ~hmm_tagger();
 
     /// analyze given sentence 
-    void annotate(sentence &s, const analyzer_invoke_options &opt) const;
-
+    void annotate(sentence &) const;
     /// Given an *annotated* sentence, compute (log) probability of k-th best 
     /// sequence according to HMM parameters.
     double SequenceProb_log(const sentence &, int k=0) const;

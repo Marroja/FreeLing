@@ -47,13 +47,14 @@ namespace freeling {
   ///  Create a dictionary module, open database.
   ///////////////////////////////////////////////////////////////
 
-  dictionary::dictionary(const analyzer_config &opts) : initial_options(opts) { 
+  dictionary::dictionary(const std::wstring &Lang, const std::wstring &dicFile, 
+                         const std::wstring &sufFile, const std::wstring &compFile,
+                         bool invDic, bool retok) { 
+    // remember whether dictionary must offer inverse access (lema#pos -> form)
+    InverseDict = invDic;
+    // remember whether contraction retokenization is to be performed
+    RetokenizeContractions = retok;
 
-    // init current options with creation values.
-    current_invoke_options = opts.invoke_opt;
-
-    wstring dicFile = opts.config_opt.MACO_DictionaryFile;
-    
     enum sections {INDEX, ENTRIES};
     config_file cfg;
     cfg.add_section(L"IndexType",INDEX);
@@ -62,7 +63,7 @@ namespace freeling {
     if (not cfg.open(dicFile))
       ERROR_CRASH(L"Error opening file "+dicFile);
   
-    // auxiliary to parse data lines
+    //auxiliary to parse data lines
     list<pair<wstring,list<wstring> > > lems;  
     morfodb=NULL;
     inverdb=NULL;
@@ -81,7 +82,7 @@ namespace freeling {
         // create database for dictionary entries
         morfodb = new database(type);
         // create inverse dict if needed
-        if (opts.config_opt.MACO_InverseDictionary) inverdb=new database(DB_MAP);
+        if (InverseDict) inverdb=new database(DB_MAP);
         break;
       }
 
@@ -108,7 +109,7 @@ namespace freeling {
         morfodb->add_database(key,data);
         
         // add info to inverse dict entry if needed.
-        if (opts.config_opt.MACO_InverseDictionary)
+        if (InverseDict)
           for (list<pair<wstring,list<wstring> > >::const_iterator p=lems.begin(); p!=lems.end(); p++)
             for (list<wstring>::const_iterator t=p->second.begin(); t!=p->second.end(); t++) 
               inverdb->add_database(p->first+L"#"+*t, key);      
@@ -124,22 +125,18 @@ namespace freeling {
 
     // create affix analyzer if required
     suf = NULL;
-    if (not opts.config_opt.MACO_AffixFile.empty())
-      suf = new affixes(opts.config_opt.Lang, opts.config_opt.MACO_AffixFile, *this);
+    if (not sufFile.empty()) suf = new affixes(Lang, sufFile, *this);
+    AffixAnalysis = (suf != NULL);
 
     // create compound analyzer if required
-    comp = NULL;
-    if (not initial_options.config_opt.MACO_CompoundFile.empty()) {
-      #ifdef NO_LIBFOMA
-        WARNING(L"CompoundAnalysis configuration file was ignored, since libfoma support was not compiled in.");
-        initial_options.config_opt.MACO_CompoundFile = L"";
-        initial_options.invoke_opt.MACO_CompoundAnalysis = false;
-        current_invoke_options.MACO_CompoundAnalysis = false;
-      #else
-        comp = new compounds(initial_options.config_opt.MACO_CompoundFile, *this);
-      #endif
-    }
-
+    #ifdef NO_LIBFOMA
+      CompoundAnalysis = false;
+    #else
+      comp = NULL;
+      if (not compFile.empty()) comp = new compounds(compFile, *this);
+      CompoundAnalysis = (comp != NULL);
+    #endif
+  
     TRACE(3,L"analyzer succesfully created");
   }
   
@@ -160,24 +157,6 @@ namespace freeling {
     #endif
   }
 
-
-  ///////////////////////////////////////////////////////////////
-  ///  convenience:  retrieve options used at creation time (e.g. to reset current config)
-  ///////////////////////////////////////////////////////////////  
-
-  const analyzer_config& dictionary::get_initial_options() const { return initial_options; }
-
-  ///////////////////////////////////////////////////////////////
-  /// set configuration to be used by default
-  ///////////////////////////////////////////////////////////////
-
-  void dictionary::set_current_invoke_options(const analyzer_invoke_options &opt) { current_invoke_options = opt; }
-
-  ///////////////////////////////////////////////////////////////
-  /// get configuration being used by default
-  ///////////////////////////////////////////////////////////////
-
-  const analyzer_invoke_options& dictionary::get_current_invoke_options() const { return current_invoke_options; }
 
   ////////////////////////////////////////////////////////////////
   /// parse data string into a map lemma->list of tags
@@ -229,7 +208,7 @@ namespace freeling {
   /// compact data in format lema1 pos1a|pos1b|pos1c lema2 pos2a|posb to save memory
   ////////////////////////////////////////////////////////////////
 
-  // auxiliary to compact_data
+  /// auxiliary to compact_data
   const std::wstring TAG_DIVIDER = L"|";  
   const std::wstring LEMMA_DIVIDER = L" ";
 
@@ -250,7 +229,7 @@ namespace freeling {
   void dictionary::remove_entry(const std::wstring &form) {
 
     // look for analysis in inverse dict and remove them.
-    if (inverdb != NULL) {    
+    if (InverseDict) {    
       list<analysis> la;
       search_form(form,la);
       for (list<analysis>::iterator a=la.begin(); a!=la.end(); a++) {
@@ -285,7 +264,7 @@ namespace freeling {
     if (data.empty()) { //new form, add it
       morfodb->add_database(form, newan.get_lemma()+L" "+newan.get_tag());
       // add pair to inverse dict if required
-      if (inverdb != NULL) 
+      if (InverseDict) 
         inverdb->add_database(newan.get_lemma()+L"#"+newan.get_tag(), form);
     }
 
@@ -325,10 +304,29 @@ namespace freeling {
         // Store modified list of lemmas and tags
         morfodb->replace_database(form, util::list2wstring(lan,LEMMA_DIVIDER));
         // add pair to inverse dict if required
-        if (inverdb != NULL) 
+        if (InverseDict) 
           inverdb->add_database(newan.get_lemma()+L"#"+newan.get_tag(), form);
       }
     }
+  }
+
+  /// customize behaviour of dictionary for further analysis
+  void dictionary::set_retokenize_contractions(bool rtk) { RetokenizeContractions = rtk; }
+  /// customize behaviour of dictionary for further analysis
+  void dictionary::set_affix_analysis(bool aff) { AffixAnalysis = aff; }
+  /// customize behaviour of dictionary for further analysis
+  void dictionary::set_compound_analysis(bool cmp) { CompoundAnalysis = cmp; }
+  
+  /// find out whether the dictionary has loaded an affix module
+  bool dictionary::has_affixes() const { return (suf!=NULL); }
+
+  /// find out whether the dictionary has loaded a compounds module
+  bool dictionary::has_compounds() const { 
+    #ifdef NO_LIBFOMA
+      return false;
+    #else
+      return (comp!=NULL);
+    #endif
   }
 
 
@@ -339,10 +337,10 @@ namespace freeling {
   list<wstring> dictionary::get_forms(const wstring &lemma, const wstring &tag) const {
     list<wstring> r;
 
-    if (inverdb != NULL) 
+    if (InverseDict) 
       r = util::wstring2list(inverdb->access_database(lemma+L"#"+tag),L" ");
     else
-      WARNING(L"get_forms called but InverseDictionary was not loaded."); 
+      WARNING(L"get_forms called but dictionary was created with inverseDict=false."); 
 
     return r;
   }
@@ -506,17 +504,19 @@ namespace freeling {
 
 
   /////////////////////////////////////////////////////////////////////////////
-  ///  Search form in the dictionary, using given options
+  ///  Search form in the dictionary.
   ///  *Add* found analysis to the given word.
   ///  Return true iff word is a contraction.
   /////////////////////////////////////////////////////////////////////////////
 
   bool dictionary::annotate_word(word &w, list<word> &lw,
-				 const analyzer_invoke_options &opts) const {
+				 dictionary::Option compounds,
+				 dictionary::Option retok) const {
 
-    bool retok = opts.MACO_RetokContractions;
-
-    //////////// SEARCH IN DICTIONARY
+    if (retok==DEFAULT) retok = (RetokenizeContractions? ON : OFF);
+    if (compounds==DEFAULT) compounds = (CompoundAnalysis? ON : OFF);
+    
+    ///////////// SEARCH IN DICTIONARY
     TRACE(3,L"Searching in dictionary, word: "+w.get_form());
     list<analysis> la;
     search_form(w.get_form(), la);
@@ -531,7 +531,7 @@ namespace freeling {
     }
 
     ///////////// CHECK FOR AFFIXES
-    if (opts.MACO_AffixAnalysis) {
+    if (AffixAnalysis) {
       // check whether the word is a derived form via suffixation
       TRACE(2,L"Affix analisys active. SEARCHING FOR AFFIX. word n_analysis="+util::int2wstring(w.get_n_analysis()));
       suf->look_for_affixes(w);
@@ -539,18 +539,19 @@ namespace freeling {
 
     #ifndef NO_LIBFOMA
       ///////////// CHECK FOR COMPOUNDS
-      if (opts.MACO_CompoundAnalysis and comp!=NULL) {
+      if (compounds) {
         // check whether the word is a compound
         TRACE(2,L"Compound analisys active. SEARCHING FOR COMPOUND. word n_analysis="+util::int2wstring(w.get_n_analysis()));
 	// if it is a compound, deactivate retokenization
-        if (comp->check_compound(w)) retok = false;	
+        if (comp->check_compound(w)) {
+	  retok = OFF;
+	}
       }
     #endif
 
-    //////////// HANDLE CONTRACTION RETOKENIZATION, IF ANY
-    bool contr = false;
-    if (not retok) {
-      TRACE(4,L"Retok is OFF");
+    ///////////// HANDLE CONTRACTION RETOKENIZATION, IF ANY
+    bool contr=false;
+    if (retok==OFF) {
       // RetokenizeContractions is OFF, or overriden for this call.
       // Just add retokenization information to each analysis, in case it is needed later.
       list<analysis> newla;
@@ -587,7 +588,6 @@ namespace freeling {
       }	
     }
     else {
-      TRACE(4,L"Retok is ON");
       // RetokenizeContractions is ON. Only first contracted
       // analysis is considered.  Any other is ignored with a warning.
     
@@ -617,17 +617,6 @@ namespace freeling {
 
 
   /////////////////////////////////////////////////////////////////////////////
-  ///  Search form in the dictionary, using default options
-  ///  *Add* found analysis to the given word.
-  ///  Return true iff word is a contraction.
-  /////////////////////////////////////////////////////////////////////////////
-
-  bool dictionary::annotate_word(word &w, list<word> &lw) const {
-    return annotate_word(w, lw, current_invoke_options);
-  }
-
-  
-  /////////////////////////////////////////////////////////////////////////////
   ///  Search form in the dictionary.
   ///  *Add* found analysis to the given word.
   ///  Do not apply compounds analysis,
@@ -636,9 +625,7 @@ namespace freeling {
 
   void dictionary::annotate_word(word &w) const {
     list<word> lw;
-    analyzer_invoke_options op = current_invoke_options;
-    op.MACO_RetokContractions = op.MACO_CompoundAnalysis = false;
-    annotate_word(w, lw, op);
+    annotate_word(w,lw,OFF,OFF);
   }
 
   ////////////////////////////////////////////////////////////////////////
@@ -655,7 +642,7 @@ namespace freeling {
   /// in a sentence, using given options.
   ////////////////////////////////////////////////////////////////////////
 
-  void dictionary::analyze(sentence &se, const analyzer_invoke_options &opts) const {
+  void dictionary::analyze(sentence &se) const {
     sentence::iterator pos;
 
     bool contr=false;
@@ -667,7 +654,7 @@ namespace freeling {
         TRACE(1,L"Annotating word: "+pos->get_form());
 
         list<word> lw;
-        if (annotate_word(*pos,lw,opts)) { 
+        if (annotate_word(*pos,lw)) { 
           // word is a contraction. Create new tokens, fix sentence.
 
           TRACE(2,L"Contraction found, replacing... "+pos->get_form()
@@ -735,13 +722,4 @@ namespace freeling {
     TRACE_SENTENCE(1,se);
   }
 
-  ////////////////////////////////////////////////////////////////////////
-  ///  Dictionary search and affix analysis for all words
-  /// in a sentence, using current default options.
-  ////////////////////////////////////////////////////////////////////////
-
-  void dictionary::analyze(sentence &se) const {
-    analyze(se, current_invoke_options);
-  }
-  
 } // namespace

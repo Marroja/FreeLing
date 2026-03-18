@@ -1,4 +1,5 @@
 
+
 # For other libraries, add include directory to all projects and libraries
 include_directories(include)
 include_directories(zstr)
@@ -23,10 +24,12 @@ add_subdirectory(libfreeling)
 add_subdirectory(main)
 
 add_subdirectory(utilities)
-add_subdirectory(tests)
+if(BUILD_TESTS)
+   add_subdirectory(tests)
+endif()
 
 install(DIRECTORY include/ DESTINATION include
-        FILES_MATCHING PATTERN "*.h*"
+        FILES_MATCHING PATTERN "*.h"
         PATTERN "coref.h" EXCLUDE
         PATTERN "coref_fex.h" EXCLUDE)
 

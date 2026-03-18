@@ -1,3 +1,4 @@
+#include <cmath>
 //////////////////////////////////////////////////////////////////
 //
 //    FreeLing - Open Source Language Analyzers
@@ -26,7 +27,6 @@
 //
 ////////////////////////////////////////////////////////////////
 
-#include <cmath>
 
 #include "freeling/morfo/summarizer.h"
 #include "freeling/morfo/configfile.h"

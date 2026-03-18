@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 
 #if defined WIN32 || defined WIN64
 #  pragma warning(disable : 4251)

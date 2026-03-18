@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 //////////////////////////////////////////////////////////////////
 //
 //    FreeLing - Open Source Language Analyzers
@@ -78,10 +80,10 @@ namespace freeling {
 
   public:
     /// Constructor, given the constraint file and config parameters
-    relax_tagger(const analyzer_config &opt);
+    relax_tagger(const std::wstring &, int, double, double, bool, unsigned int);
 
     /// analyze sentences with default options
-    void annotate(sentence &, const analyzer_invoke_options& opt) const;
+    void annotate(sentence &) const;
   };
 
 } // namespace

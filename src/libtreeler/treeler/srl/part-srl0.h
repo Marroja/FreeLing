@@ -134,7 +134,7 @@ namespace treeler {
       // ITERATOR
 
       //! An iterator of parts
-      class iterator: public std::iterator<std::input_iterator_tag, PartSRL> {
+       class iterator: public std::input_iterator_tag {
 	Configuration _c;
 	int _N;
 	PartSRL* _r;       

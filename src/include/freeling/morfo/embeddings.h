@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 
 #ifndef _EMBEDDINGS
 #define _EMBEDDINGS

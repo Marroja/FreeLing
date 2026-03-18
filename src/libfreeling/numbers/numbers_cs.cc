@@ -1,3 +1,4 @@
+#include <cmath>
 //////////////////////////////////////////////////////////////////
 //
 //    FreeLing - Open Source Language Analyzers
@@ -25,8 +26,6 @@
 //             08034 Barcelona.  SPAIN
 //
 ////////////////////////////////////////////////////////////////
-
-#include <cmath>
 
 #include "freeling/morfo/traces.h"
 #include "freeling/morfo/util.h"

@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 #ifndef _CORRECTOR
 #define _CORRECTOR
 

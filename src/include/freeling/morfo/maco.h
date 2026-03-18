@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 //////////////////////////////////////////////////////////////////
 //
 //    FreeLing - Open Source Language Analyzers
@@ -32,7 +34,7 @@
 #include "freeling/windll.h"
 #include "freeling/morfo/language.h"
 #include "freeling/morfo/processor.h"
-#include "freeling/morfo/analyzer_config.h"
+#include "freeling/morfo/maco_options.h"
 #include "freeling/morfo/RE_map.h"
 #include "freeling/morfo/locutions.h"
 #include "freeling/morfo/dictionary.h"
@@ -55,47 +57,34 @@ namespace freeling {
   class WINDLL maco : public processor {
   private:
 
-    // store configuration options used to create the module
-    analyzer_config initial_options;
+    /// Morhpological analyzer active modules.
+    bool MultiwordsDetection, NumbersDetection, PunctuationDetection, 
+      DatesDetection, QuantitiesDetection, DictionarySearch,
+      ProbabilityAssignment, UserMap, NERecognition;
 
-   // invoke options to be used in subsequent calls (defaults to 
-   // initial_options, but can be changed)
-   analyzer_invoke_options current_invoke_options;
-
-   // sumbodules to be used for analysis
-   locutions* loc;
-   dictionary* dico;
-   numbers* numb;
-   dates* date;
-   quantities* quant;
-   punts* punt;
-   RE_map *user;
-   probabilities* prob;
-   ner* npm;
+    locutions* loc;
+    dictionary* dico;
+    numbers* numb;
+    dates* date;
+    quantities* quant;
+    punts* punt;
+    RE_map *user;
+    probabilities* prob;
+    ner* npm;
       
   public:
-
     /// Constructor
-    maco(const analyzer_config &opts); 
+    maco(const maco_options &); 
     /// Destructor
     ~maco();
 
-    /// convenience:  retrieve options used at creation time (e.g. to reset current config)
-    const analyzer_config& get_initial_options() const;
-    /// set configuration to be used by default
-    void set_current_invoke_options(const analyzer_invoke_options &opt);
-    /// get configuration being used by default
-    const analyzer_invoke_options& get_current_invoke_options() const;
-
-    /// alternative for set_current_invoke_options
+    /// change active options for further analysis
     void set_active_options(bool umap, bool num, bool pun, bool dat,
                             bool dic, bool aff, bool comp, bool rtk,
                             bool mw, bool ner, bool qt, bool prb);
 
-    /// analyze given sentence with given options
-    void analyze(sentence &s, const analyzer_invoke_options &opts) const;
-    /// analyze given sentence with default options
-    void analyze(sentence &s) const;
+    /// analyze given sentence
+    void analyze(sentence &) const;
 
     /// inherit other methods
     using processor::analyze;

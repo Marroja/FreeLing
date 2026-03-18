@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 //////////////////////////////////////////////////////////////////
 //
 //    FreeLing - Open Source Language Analyzers
@@ -31,7 +33,6 @@
 
 #include <string>
 #include <list>
-#include <semaphore.h>
 
 #include "freeling/morfo/language.h"
 #include "freeling/morfo/foma_FSM.h"
@@ -71,8 +72,6 @@ namespace freeling {
 
        /// FSM to check for compounds
        foma_FSM *fsm;
-       /// mutex to ensure thread safety.
-       static sem_t foma_mutex;
 
        // dictionary we are included in
        const dictionary &dic;

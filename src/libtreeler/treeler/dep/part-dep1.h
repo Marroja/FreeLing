@@ -356,11 +356,11 @@ namespace treeler {
     {
     public:
       //      using array_map<PartDep1,T,Index>::array_map<PartDep1,T,Index>;
-      map<T,INDEX>() : array_map<PartDep1,T,INDEX>() {}
-      map<T,INDEX>(const Configuration& c, int n, const T& ini) : array_map<PartDep1,T,INDEX>(c, n, ini) {}
+      map() : array_map<PartDep1,T,INDEX>() {}
+      map(const Configuration& c, int n, const T& ini) : array_map<PartDep1,T,INDEX>(c, n, ini) {}
       
       template <typename X>
-      map<T,INDEX>(const Configuration& c, const X& x, const T& ini) : array_map<PartDep1,T,INDEX>(c, x, ini) {}
+      map(const Configuration& c, const X& x, const T& ini) : array_map<PartDep1,T,INDEX>(c, x, ini) {}
     };
     
     
@@ -378,21 +378,21 @@ namespace treeler {
     INDEX _idx;
     T* _array;
   public:
-    array_map<R,T,INDEX>() : _c(0), _idx(0), _array(nullptr) 
+    array_map() : _c(0), _idx(0), _array(nullptr) 
     {}	
     
-    array_map<R,T,INDEX>(const typename R::Configuration& c, int n, const T& ini) : _c(c), _idx(_c,n) {	
+    array_map(const typename R::Configuration& c, int n, const T& ini) : _c(c), _idx(_c,n) {	
       _array = new T[_idx.num_values()];
       std::fill(_array, _array+_idx.num_values(), ini); 
     }       
     
     template <typename X>
-    array_map<R,T,INDEX>(const typename R::Configuration& c, const X& x, const T& ini) : _c(c), _idx(_c,x.size()) {
+    array_map(const typename R::Configuration& c, const X& x, const T& ini) : _c(c), _idx(_c,x.size()) {
       _array = new T[_idx.num_values()];
       std::fill(_array, _array+_idx.num_values(), ini); 
     }       
     
-    ~array_map<R,T,INDEX>() {
+    ~array_map() {
       delete [] _array;
     }
     

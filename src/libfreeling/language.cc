@@ -465,30 +465,19 @@ namespace freeling {
   }
   /// get reference to sense list for the selected analysis
   const list<pair<wstring,double> > & word::get_senses(int k) const {
-    if (this->num_kbest()>k)
-      return selected_begin(k)->get_senses();
-    else {
-      wcerr << "Invalid get_senses access to unexisting analysis #"<< k << endl;
-      exit(1);
-    }			       
+    return(selected_begin(k)->get_senses());
   }
-  
   /// get reference to sense list for the selected analysis
   list<pair<wstring,double> > & word::get_senses(int k) {
-    if (this->num_kbest()>k)
-      return selected_begin(k)->get_senses();
-    else {
-      wcerr << "Invalid get_senses access to unexisting analysis #"<< k << endl;
-      exit(1);
-    }
+    return(selected_begin(k)->get_senses());
   }
   /// get sense list (as string) for the selected analysis
   wstring word::get_senses_string(int k) const {
-    return(this->num_kbest()>k ? util::pairlist2wstring(selected_begin(k)->get_senses(),L":", L"/") : NOT_FOUND);
+    return(util::pairlist2wstring(selected_begin(k)->get_senses(),L":", L"/"));
   }
   /// set sense list for the selected analysis
   void word::set_senses(const list<pair<wstring,double> > &ls, int k) {
-    if (this->num_kbest()>k) selected_begin(k)->set_senses(ls);
+    selected_begin(k)->set_senses(ls);
   }
 
   // get/set position of word in sentence (start from 0)

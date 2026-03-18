@@ -179,10 +179,10 @@ namespace treeler {
     class map {
     public:
       template <typename X>
-      map<T>(const Configuration& c, const X& x) : _c(c) {
+      map(const Configuration& c, const X& x) : _c(c) {
 	_array = new T[num_parts(c,x)];
       }       
-      ~map<T>() {
+      ~map() {
 	delete [] _array;
       }
       const T& operator[](const PartTag& r) {

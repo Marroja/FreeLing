@@ -247,7 +247,7 @@ namespace treeler {
         for (auto it = this->begin(); it != this->end(); ++it){
           pred_list.push_back(it->first);
         }
-        return std::move(pred_list);
+        return pred_list;
       }
       
     private:

@@ -1,3 +1,5 @@
+#include <string_view>
+#include <type_traits>
 
 #ifndef _CSR_KB_H
 #define _CSR_KB_H
